@@ -1,0 +1,11 @@
+product_id,category,total_units,n_transactions
+arroz,Granos,5147.0,908
+pan,Panaderia,5040.0,910
+queso,Lacteos,4969.0,908
+mantequilla,Lacteos,4969.0,902
+avena,Granos,4957.0,873
+lentejas,Granos,4957.0,912
+zanahoria,Verduras,4933.0,881
+tomate,Verduras,4913.0,887
+jugo,Bebidas,4900.0,893
+atun,Carnes,4900.0,891
