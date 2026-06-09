@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -34,11 +35,28 @@ def load_csv(path: Path) -> pd.DataFrame | None:
     return None
 
 
+def load_records(path: Path) -> pd.DataFrame | None:
+    """Lee un JSON con orient='records' a DataFrame; None si no existe o esta vacio."""
+    if path.exists():
+        try:
+            df = pd.read_json(path, orient="records")
+            return df if not df.empty else None
+        except ValueError:
+            return None
+    return None
+
+
 def has_output() -> bool:
     return (OUTPUT_LATEST / "kpis.json").exists()
 
 
-tab1, tab2 = st.tabs(["Resumen Ejecutivo", "Visualizaciones Analiticas"])
+tab1, tab2, tab3, tab4, tab5 = st.tabs([
+    "Resumen Ejecutivo",
+    "Visualizaciones Analiticas",
+    "Segmentacion de Clientes",
+    "Recomendador",
+    "Nuevos Datos",
+])
 
 
 # ── Tab 1: Resumen Ejecutivo ──────────────────────────────────────────────────
@@ -114,8 +132,14 @@ with tab1:
         st.subheader("Distribucion por Categoria")
         cat_sum = load_csv(OUTPUT_LATEST / "category_summary.csv")
         if cat_sum is not None and not cat_sum.empty:
+            # Con muchas categorias el pie es ilegible: top 12 + "Otras".
+            pie_df = cat_sum.sort_values("total_units", ascending=False)
+            if len(pie_df) > 12:
+                top = pie_df.head(12).copy()
+                otras = pd.DataFrame([{"category": "Otras", "total_units": pie_df["total_units"][12:].sum()}])
+                pie_df = pd.concat([top, otras], ignore_index=True)
             fig = px.pie(
-                cat_sum,
+                pie_df,
                 names="category",
                 values="total_units",
                 hole=0.35,
@@ -193,40 +217,50 @@ with tab2:
         st.subheader("Volumen por Categoria")
         cat_sum = load_csv(OUTPUT_LATEST / "category_summary.csv")
         if cat_sum is not None and not cat_sum.empty:
+            # Top 20 categorias por volumen (evita cientos de barras ilegibles).
+            cat_top = cat_sum.sort_values("total_units", ascending=False).head(20)
             fig = px.bar(
-                cat_sum.sort_values("total_units"),
+                cat_top.sort_values("total_units"),
                 x="total_units",
                 y="category",
                 orientation="h",
                 color="n_transactions",
                 color_continuous_scale="Oranges",
                 labels={"total_units": "Unidades", "category": "Categoria", "n_transactions": "Transacciones"},
-                height=360,
+                height=480,
             )
             st.plotly_chart(fig, use_container_width=True)
 
     st.divider()
-    st.subheader("Boxplot: Distribucion de Unidades por Categoria")
-    clean_parquet = OUTPUT_LATEST / "clean_data.parquet"
-    if clean_parquet.exists():
+    st.subheader("Boxplot: Distribucion de Metricas por Cliente")
+    feat_parquet = OUTPUT_LATEST / "customer_features.parquet"
+    if feat_parquet.exists():
         try:
-            df_raw = pd.read_parquet(clean_parquet)
-            n_cats = df_raw["category"].nunique()
-            cats_available = sorted(df_raw["category"].unique())
-            if n_cats > 20:
-                selected_cats = st.multiselect("Seleccionar categorias", cats_available, default=cats_available[:10])
-                df_box = df_raw[df_raw["category"].isin(selected_cats)]
-            else:
-                df_box = df_raw
+            feat_df = pd.read_parquet(feat_parquet)
+            metric_opts = {
+                "total_units": "Unidades totales por cliente",
+                "purchase_frequency": "Transacciones por cliente",
+                "distinct_products": "Productos distintos por cliente",
+                "avg_units_per_transaction": "Tamano medio de canasta",
+            }
+            avail = [m for m in metric_opts if m in feat_df.columns]
+            metric = st.selectbox(
+                "Metrica de cliente", avail,
+                format_func=lambda m: metric_opts.get(m, m),
+            )
             fig = px.box(
-                df_box,
-                x="category",
-                y="quantity",
-                labels={"category": "Categoria", "quantity": "Unidades"},
+                feat_df,
+                y=metric,
+                points="outliers",
+                labels={metric: metric_opts.get(metric, metric)},
                 height=420,
             )
-            fig.update_layout(xaxis_tickangle=-30)
             st.plotly_chart(fig, use_container_width=True)
+            st.caption(
+                "Distribucion de la metrica entre todos los clientes; los puntos "
+                "por encima del bigote superior son clientes atipicos (compradores "
+                "muy intensos)."
+            )
         except Exception as e:
             st.info(f"Boxplot no disponible: {e}")
     else:
@@ -259,3 +293,216 @@ with tab2:
             st.info(f"Heatmap no disponible: {e}")
     else:
         st.info("Ejecuta el pipeline para ver el heatmap de correlacion.")
+
+
+# ── Tab 3: Segmentacion de Clientes ───────────────────────────────────────────
+with tab3:
+    st.header("Segmentacion de Clientes (K-Means)")
+
+    clu_summary = load_json(OUTPUT_LATEST / "clustering_summary.json")
+    scatter = load_csv(OUTPUT_LATEST / "cluster_scatter.csv")
+    profiles = load_csv(OUTPUT_LATEST / "cluster_profiles.csv")
+
+    if clu_summary is None or scatter is None:
+        st.warning("No hay resultados de segmentacion. Ejecuta el pipeline primero.")
+        st.stop()
+
+    c1, c2, c3 = st.columns(3)
+    c1.metric("K seleccionado", clu_summary.get("best_k", "N/A"))
+    c2.metric("Silueta (best)", f"{clu_summary.get('best_silhouette', 0):.3f}")
+    c3.metric("Clientes segmentados", f"{clu_summary.get('n_customers', 0):,}")
+    st.caption(
+        "El K se elige automaticamente por coeficiente de silueta entre los valores "
+        f"evaluados: {', '.join(clu_summary.get('k_evaluated', []))}. "
+        "Las features se escalan con StandardScaler antes de K-Means."
+    )
+
+    st.divider()
+    col_l, col_r = st.columns([3, 2])
+
+    with col_l:
+        st.subheader("Proyeccion PCA 2D de los clusters")
+        scatter["cluster"] = scatter["cluster"].astype(str)
+        fig = px.scatter(
+            scatter,
+            x="pca_x", y="pca_y",
+            color="cluster",
+            hover_data=["customer_id", "label"],
+            labels={"pca_x": "Componente 1", "pca_y": "Componente 2", "cluster": "Cluster"},
+            height=460,
+        )
+        st.plotly_chart(fig, use_container_width=True)
+
+    with col_r:
+        st.subheader("Tamano de cada cluster")
+        if profiles is not None and not profiles.empty:
+            sizes = profiles.sort_values("cluster")
+            fig = px.bar(
+                sizes,
+                x="cluster", y="n_customers",
+                color="cluster",
+                text="n_customers",
+                labels={"cluster": "Cluster", "n_customers": "Clientes"},
+                height=460,
+            )
+            fig.update_layout(showlegend=False)
+            st.plotly_chart(fig, use_container_width=True)
+
+    # Silueta por K
+    sil = clu_summary.get("silhouette_by_k", {})
+    if sil:
+        st.subheader("Seleccion de K por coeficiente de silueta")
+        sil_df = pd.DataFrame({"K": list(sil.keys()), "silhouette": list(sil.values())})
+        fig = px.bar(
+            sil_df, x="K", y="silhouette", text="silhouette",
+            labels={"silhouette": "Silueta"}, height=300,
+        )
+        fig.update_traces(textposition="outside")
+        st.plotly_chart(fig, use_container_width=True)
+
+    st.divider()
+    st.subheader("Perfil e interpretacion de cada cluster")
+    if profiles is not None and not profiles.empty:
+        st.dataframe(profiles, use_container_width=True, hide_index=True)
+        st.caption(
+            "Valores promedio (sin escalar) de cada grupo. La columna 'label' resume "
+            "el comportamiento dominante de cada segmento."
+        )
+
+
+# ── Tab 4: Recomendador ───────────────────────────────────────────────────────
+with tab4:
+    st.header("Recomendador de Productos (FP-Growth)")
+
+    rec_summary = load_json(OUTPUT_LATEST / "recommender_summary.json")
+    rules = load_csv(OUTPUT_LATEST / "association_rules.csv")
+    prod_recs = load_records(OUTPUT_LATEST / "product_recommendations.json")
+    cust_recs = load_records(OUTPUT_LATEST / "customer_recommendations.json")
+
+    if rec_summary is None:
+        st.warning("No hay resultados del recomendador. Ejecuta el pipeline primero.")
+        st.stop()
+
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Canastas", f"{rec_summary.get('n_baskets', 0):,}")
+    c2.metric("Itemsets frecuentes", f"{rec_summary.get('n_frequent_itemsets', 0):,}")
+    c3.metric("Reglas de asociacion", f"{rec_summary.get('n_rules', 0):,}")
+    c4.metric("min_support / min_conf", f"{rec_summary.get('min_support')}/{rec_summary.get('min_confidence')}")
+
+    if rec_summary.get("n_rules", 0) == 0:
+        st.info(
+            "FP-Growth no encontro reglas de asociacion con el soporte y la confianza "
+            "configurados. Esto ocurre cuando las combinaciones de productos en las "
+            "canastas son practicamente aleatorias (sin patrones de co-compra). "
+            "Con un dataset que tenga afinidades reales entre productos apareceran "
+            "reglas; tambien puedes reducir min_support / min_confidence en src/config.py. "
+            "Las recomendaciones por cliente siguen disponibles abajo cuando existan reglas."
+        )
+
+    st.divider()
+    modo = st.radio(
+        "Tipo de recomendacion", ["Dado un producto", "Dado un cliente"],
+        horizontal=True,
+    )
+
+    if modo == "Dado un producto":
+        st.subheader("Productos que suelen comprarse junto al seleccionado")
+        if prod_recs is not None and not prod_recs.empty:
+            productos = sorted(prod_recs["product_id"].unique())
+            sel = st.selectbox("Producto", productos)
+            recs = prod_recs[prod_recs["product_id"] == sel].sort_values("lift", ascending=False)
+            st.dataframe(
+                recs[["recommended", "confidence", "lift"]].rename(
+                    columns={"recommended": "Producto recomendado",
+                             "confidence": "Confianza", "lift": "Lift"}
+                ),
+                use_container_width=True, hide_index=True,
+            )
+        else:
+            st.info("No hay recomendaciones por producto disponibles (no se generaron reglas).")
+
+    else:
+        st.subheader("Productos sugeridos para un cliente")
+        if cust_recs is not None and not cust_recs.empty:
+            clientes = sorted(cust_recs["customer_id"].unique())
+            sel = st.selectbox("Cliente", clientes)
+            row = cust_recs[cust_recs["customer_id"] == sel].iloc[0]
+            st.markdown(f"**Ya ha comprado:** {row.get('bought_products', '')}")
+            rec_val = row.get("recommended_products", "")
+            if isinstance(rec_val, str) and rec_val.strip():
+                st.success(f"**Recomendado:** {rec_val}")
+            else:
+                st.info("Sin recomendaciones nuevas para este cliente (ya compra casi todo el catalogo o no hay reglas aplicables).")
+        else:
+            st.info("No hay recomendaciones por cliente disponibles.")
+
+    st.divider()
+    st.subheader("Principales reglas de asociacion (por lift)")
+    if rules is not None and not rules.empty:
+        show = rules.head(20).rename(columns={
+            "antecedent": "Si compra", "consequent": "Tambien compra",
+            "confidence": "Confianza", "lift": "Lift", "support": "Soporte",
+        })
+        st.dataframe(show, use_container_width=True, hide_index=True)
+    else:
+        st.info("No se generaron reglas de asociacion con los parametros actuales.")
+
+
+# ── Tab 5: Nuevos Datos ───────────────────────────────────────────────────────
+with tab5:
+    st.header("Incorporar Nuevos Datos")
+    st.markdown(
+        "Sube un CSV de transacciones (columnas: `transaction_id`, `datetime`, "
+        "`customer_id`, `product_id`, `category`, `quantity`, `store_id`). Al "
+        "ejecutar, el pipeline regenera **todos** los resultados (KPIs, "
+        "segmentacion y recomendaciones) y las demas pestañas reflejaran los "
+        "nuevos datos."
+    )
+
+    run_summary = load_json(OUTPUT_LATEST / "run_summary.json")
+    if run_summary:
+        st.caption(
+            f"Corrida actual: {run_summary.get('run_timestamp', 'N/A')}  |  "
+            f"CSV: {run_summary.get('input_csv', 'N/A')}"
+        )
+
+    uploaded = st.file_uploader("Archivo CSV de transacciones", type=["csv"])
+
+    if uploaded is not None:
+        DATA_RAW.mkdir(parents=True, exist_ok=True)
+        dest = DATA_RAW / uploaded.name
+        if st.button(f"Ejecutar pipeline con '{uploaded.name}'", type="primary"):
+            with open(dest, "wb") as f:
+                f.write(uploaded.getbuffer())
+            with st.spinner("Ejecutando pipeline PySpark... (puede tardar varios minutos)"):
+                env = dict(os.environ, PYTHONPATH=str(BASE_DIR))
+                proc = subprocess.run(
+                    [sys.executable, "-m", "src.pipeline", str(dest)],
+                    cwd=str(BASE_DIR), env=env,
+                    capture_output=True, text=True,
+                )
+            if proc.returncode == 0:
+                st.success("Pipeline completado. Los resultados se actualizaron.")
+                new_summary = load_json(OUTPUT_LATEST / "run_summary.json")
+                if new_summary and new_summary.get("kpis"):
+                    k = new_summary["kpis"]
+                    c1, c2, c3, c4, c5 = st.columns(5)
+                    c1.metric("Total Unidades", f"{k['total_units']:,.0f}")
+                    c2.metric("Transacciones", f"{k['n_transactions']:,}")
+                    c3.metric("Clientes", f"{k['n_customers']:,}")
+                    c4.metric("Productos", f"{k['n_products']:,}")
+                    c5.metric("Categorias", f"{k['n_categories']:,}")
+                st.info("Cambia de pestaña para ver las visualizaciones y modelos actualizados.")
+                with st.expander("Log de ejecucion"):
+                    st.code(proc.stdout[-4000:] or "(sin salida)")
+            else:
+                st.error(f"El pipeline fallo (codigo {proc.returncode}).")
+                with st.expander("Detalle del error", expanded=True):
+                    st.code((proc.stderr or proc.stdout)[-4000:])
+
+    st.divider()
+    st.caption(
+        "Tambien puedes regenerar resultados desde la terminal: "
+        "`./run_pipeline.sh ruta/a/tu.csv` (o `./run_pipeline.sh data/raw/DataSet` "
+        "para el dataset crudo multi-archivo)."
+    )

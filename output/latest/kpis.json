@@ -1,7 +1,7 @@
 {
-  "total_units": 154020.0,
-  "n_transactions": 8000,
-  "n_customers": 500,
-  "n_products": 32,
-  "n_categories": 8
+  "total_units": 10591793.0,
+  "n_transactions": 1108987,
+  "n_customers": 131186,
+  "n_products": 449,
+  "n_categories": 449
 }

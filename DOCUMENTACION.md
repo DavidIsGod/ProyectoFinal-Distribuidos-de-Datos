@@ -1,9 +1,17 @@
 # Documentacion Tecnica — Proyecto Final Datos Distribuidos
 ## Analisis y Modelado Analitico de Transacciones de Supermercado
 
-**Version:** 1.0  
-**Fecha:** Mayo 2026  
-**Entrega cubierta:** Entrega 2 — Resumen Ejecutivo y Visualizaciones Analiticas
+**Version:** 2.0  
+**Fecha:** Junio 2026  
+**Entregas cubiertas:** Resumen Ejecutivo + Visualizaciones Analiticas + Analisis
+Avanzado (Segmentacion K-Means, Recomendador FP-Growth e incorporacion de nuevos
+datos). El informe tecnico esta en `INFORME.md`.
+
+> **Actualizacion v2.0.** Se agregaron los modulos `src/clustering.py` (K-Means),
+> `src/recommender.py` (FP-Growth) y `src/prepare_dataset.py` (adaptador de ingesta
+> del dataset real multi-archivo), las pestañas 3 (Segmentacion) y 4 (Recomendador)
+> del dashboard, y soporte para leer Parquet estandarizado. El pipeline ahora corre
+> sobre el dataset real (~10.6 M de registros, nivel categoria); ver `INFORME.md`.
 
 ---
 
@@ -453,17 +461,23 @@ ls output/runs/   # lista de corridas historicas
 
 ---
 
-## 10. Que falta para las entregas siguientes
+## 10. Estado de las entregas
 
-### Entrega 3 — Codigo Fuente e Informe (5 de junio)
-- Completar `src/pipeline.py` con todos los pasos del pipeline
-- Agregar scripts de ejecucion reproducibles
-- Escribir `INFORME.md` tecnico
-- Documentar instalacion
+### Entrega 3 — Codigo Fuente e Informe (5 de junio) — COMPLETO
+- Pipeline completo (`src/pipeline.py`) con todas las etapas, incluido el analisis avanzado
+- Scripts de ejecucion reproducibles (`run_pipeline.sh` detecta dataset crudo y lo estandariza)
+- Informe tecnico en `INFORME.md` (descripcion de datos, metodologia, hallazgos, resultados de modelos, conclusiones)
+- Adaptador de ingesta `src/prepare_dataset.py` para el dataset real
 
-### Entrega 4 — Analisis Avanzado (9 y 10 de junio)
-- `src/clustering.py` — K-Means con VectorAssembler, StandardScaler, seleccion por silhouette
-- `src/recommender.py` — FP-Growth para reglas de asociacion y recomendaciones por producto y por cliente
-- Pestana 3 en el dashboard: Segmentacion de Clientes (scatter 2D, distribucion por cluster, interpretacion)
-- Pestana 4 en el dashboard: Recomendador (seleccionar producto o cliente, ver recomendaciones)
-- Pestana 5 en el dashboard: Nuevos Datos (subir CSV, ejecutar pipeline, refrescar resultados)
+### Entrega 4 — Analisis Avanzado (9 y 10 de junio) — IMPLEMENTADO
+- `src/clustering.py` — K-Means con VectorAssembler, StandardScaler, seleccion por silhouette y PCA 2D
+- `src/recommender.py` — FP-Growth: reglas de asociacion + recomendaciones por producto y por cliente
+- Pestana 3 del dashboard: Segmentacion de Clientes (scatter PCA, tamaños, silueta por K, perfiles)
+- Pestana 4 del dashboard: Recomendador (por producto o por cliente + tabla de reglas)
+- Pestana 5 del dashboard: Nuevos Datos (subir CSV, ejecutar pipeline y refrescar resultados)
+- Incorporacion de nuevos datos: tambien por terminal con `run_pipeline.sh <ruta>`
+
+### Posibles mejoras futuras
+- Filtrado colaborativo (ALS) como complemento del recomendador
+- Pestana de carga interactiva de CSV desde el propio dashboard
+- Orquestacion automatica ante llegada de nuevos archivos

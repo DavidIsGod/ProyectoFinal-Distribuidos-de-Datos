@@ -1,0 +1,4 @@
+cluster,n_customers,purchase_frequency,total_units,avg_units_per_transaction,distinct_products,distinct_categories,units_per_active_day,pct_customers,label
+0,36618,10.54,112.64,13.93,50.39,50.39,13.94,27.9,Clientes de valor medio-alto
+1,82062,3.8,17.54,4.46,12.35,12.35,4.47,62.6,Clientes de bajo valor (ocasionales)
+2,12506,32.9,402.06,14.11,103.63,103.63,14.17,9.5,Clientes de alto valor

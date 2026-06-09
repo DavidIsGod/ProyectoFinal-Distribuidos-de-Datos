@@ -1,9 +1,9 @@
 {
-  "run_timestamp": "2026-05-28_190531",
-  "input_csv": "data/raw/transacciones.csv",
+  "run_timestamp": "2026-06-05_024837",
+  "input_csv": "data/processed/transacciones_std.parquet",
   "quality": {
-    "input_rows": 28049,
-    "valid_rows": 28049,
+    "input_rows": 10591793,
+    "valid_rows": 10591793,
     "discarded_rows": 0,
     "discarded_pct": 0.0,
     "duplicates_removed": 0,
@@ -12,11 +12,115 @@
     "missing_field_rows": 0
   },
   "kpis": {
-    "total_units": 154020.0,
-    "n_transactions": 8000,
-    "n_customers": 500,
-    "n_products": 32,
-    "n_categories": 8
+    "total_units": 10591793.0,
+    "n_transactions": 1108987,
+    "n_customers": 131186,
+    "n_products": 449,
+    "n_categories": 449
   },
-  "stage": "entrega2"
+  "clustering": {
+    "algorithm": "KMeans (features escaladas con StandardScaler)",
+    "features": [
+      "purchase_frequency",
+      "total_units",
+      "avg_units_per_transaction",
+      "distinct_products",
+      "distinct_categories",
+      "units_per_active_day"
+    ],
+    "k_evaluated": [
+      "3",
+      "5",
+      "8"
+    ],
+    "silhouette_by_k": {
+      "3": 0.6172,
+      "5": 0.5642,
+      "8": 0.5864
+    },
+    "best_k": 3,
+    "best_silhouette": 0.6172,
+    "n_customers": 131186,
+    "cluster_sizes": {
+      "0": 36618,
+      "1": 82062,
+      "2": 12506
+    },
+    "cluster_labels": {
+      "2": "Clientes de alto valor",
+      "0": "Clientes de valor medio-alto",
+      "1": "Clientes de bajo valor (ocasionales)"
+    }
+  },
+  "recommender": {
+    "algorithm": "FP-Growth (reglas de asociacion sobre canastas de transaccion)",
+    "min_support": 0.05,
+    "min_confidence": 0.3,
+    "n_baskets": 1108987,
+    "n_frequent_itemsets": 452,
+    "n_rules": 843,
+    "top_rules_by_lift": [
+      {
+        "antecedent": "HUEVOS, AREPAS",
+        "consequent": "CUIDADO DE PISOS",
+        "confidence": 0.4924,
+        "lift": 4.0789
+      },
+      {
+        "antecedent": "HUEVOS, VERDURAS DE FRUTOS",
+        "consequent": "AROMATICAS CONDIMENTOS",
+        "confidence": 0.5179,
+        "lift": 4.0612
+      },
+      {
+        "antecedent": "CUIDADO DE PISOS, AREPAS",
+        "consequent": "HUEVOS",
+        "confidence": 0.727,
+        "lift": 3.9871
+      },
+      {
+        "antecedent": "AREPAS, VERDURAS DE FRUTOS",
+        "consequent": "AROMATICAS CONDIMENTOS",
+        "confidence": 0.5056,
+        "lift": 3.9646
+      },
+      {
+        "antecedent": "CUIDADO DE PISOS, HUEVOS",
+        "consequent": "AREPAS",
+        "confidence": 0.7911,
+        "lift": 3.914
+      },
+      {
+        "antecedent": "CARNES PROCESADAS AL VACIO, CUIDADO DE LA ROPA",
+        "consequent": "PASTAS COMESTIBLES",
+        "confidence": 0.4275,
+        "lift": 3.9067
+      },
+      {
+        "antecedent": "AROMATICAS CONDIMENTOS, AREPAS",
+        "consequent": "HUEVOS",
+        "confidence": 0.7086,
+        "lift": 3.8861
+      },
+      {
+        "antecedent": "AROMATICAS CONDIMENTOS",
+        "consequent": "VERDURAS RAIZ,TUBE,ETC, PESO FIJO",
+        "confidence": 0.4218,
+        "lift": 3.8053
+      },
+      {
+        "antecedent": "VERDURAS RAIZ,TUBE,ETC, PESO FIJO",
+        "consequent": "AROMATICAS CONDIMENTOS",
+        "confidence": 0.4853,
+        "lift": 3.8053
+      },
+      {
+        "antecedent": "HUEVOS, AREPAS",
+        "consequent": "AROMATICAS CONDIMENTOS",
+        "confidence": 0.479,
+        "lift": 3.7558
+      }
+    ]
+  },
+  "stage": "entrega4"
 }

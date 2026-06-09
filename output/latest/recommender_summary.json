@@ -1,0 +1,70 @@
+{
+  "algorithm": "FP-Growth (reglas de asociacion sobre canastas de transaccion)",
+  "min_support": 0.05,
+  "min_confidence": 0.3,
+  "n_baskets": 1108987,
+  "n_frequent_itemsets": 452,
+  "n_rules": 843,
+  "top_rules_by_lift": [
+    {
+      "antecedent": "HUEVOS, AREPAS",
+      "consequent": "CUIDADO DE PISOS",
+      "confidence": 0.4924,
+      "lift": 4.0789
+    },
+    {
+      "antecedent": "HUEVOS, VERDURAS DE FRUTOS",
+      "consequent": "AROMATICAS CONDIMENTOS",
+      "confidence": 0.5179,
+      "lift": 4.0612
+    },
+    {
+      "antecedent": "CUIDADO DE PISOS, AREPAS",
+      "consequent": "HUEVOS",
+      "confidence": 0.727,
+      "lift": 3.9871
+    },
+    {
+      "antecedent": "AREPAS, VERDURAS DE FRUTOS",
+      "consequent": "AROMATICAS CONDIMENTOS",
+      "confidence": 0.5056,
+      "lift": 3.9646
+    },
+    {
+      "antecedent": "CUIDADO DE PISOS, HUEVOS",
+      "consequent": "AREPAS",
+      "confidence": 0.7911,
+      "lift": 3.914
+    },
+    {
+      "antecedent": "CARNES PROCESADAS AL VACIO, CUIDADO DE LA ROPA",
+      "consequent": "PASTAS COMESTIBLES",
+      "confidence": 0.4275,
+      "lift": 3.9067
+    },
+    {
+      "antecedent": "AROMATICAS CONDIMENTOS, AREPAS",
+      "consequent": "HUEVOS",
+      "confidence": 0.7086,
+      "lift": 3.8861
+    },
+    {
+      "antecedent": "AROMATICAS CONDIMENTOS",
+      "consequent": "VERDURAS RAIZ,TUBE,ETC, PESO FIJO",
+      "confidence": 0.4218,
+      "lift": 3.8053
+    },
+    {
+      "antecedent": "VERDURAS RAIZ,TUBE,ETC, PESO FIJO",
+      "consequent": "AROMATICAS CONDIMENTOS",
+      "confidence": 0.4853,
+      "lift": 3.8053
+    },
+    {
+      "antecedent": "HUEVOS, AREPAS",
+      "consequent": "AROMATICAS CONDIMENTOS",
+      "confidence": 0.479,
+      "lift": 3.7558
+    }
+  ]
+}

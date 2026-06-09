@@ -17,13 +17,27 @@ REQUIRED = {"transaction_id", "datetime", "customer_id", "product_id", "category
 
 
 def load(spark: SparkSession, path: str) -> DataFrame:
-    df = spark.read.option("header", "true").option("inferSchema", "true").csv(path)
+    if _is_parquet(path):
+        # Dataset ya estandarizado (p. ej. salida de src.prepare_dataset).
+        df = spark.read.parquet(path)
+    else:
+        df = spark.read.option("header", "true").option("inferSchema", "true").csv(path)
     df = _normalize_columns(df)
     _check_required(df)
     if "store_id" not in df.columns:
         df = df.withColumn("store_id", F.lit("unknown"))
     df = df.withColumn("quantity", F.col("quantity").cast(DoubleType()))
     return df
+
+
+def _is_parquet(path: str) -> bool:
+    p = Path(path)
+    if path.endswith(".parquet"):
+        return True
+    # Directorio de salida Spark (contiene _SUCCESS / part-*.parquet).
+    return p.is_dir() and (
+        (p / "_SUCCESS").exists() or any(p.glob("*.parquet"))
+    )
 
 
 def _normalize_columns(df: DataFrame) -> DataFrame:

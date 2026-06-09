@@ -1,24 +1,35 @@
 import json
+import os
 import shutil
 from datetime import datetime
 from pathlib import Path
 
 from pyspark.sql import SparkSession
 
-from src.config import SPARK_APP_NAME, SPARK_MASTER, OUTPUT_LATEST, OUTPUT_RUNS
+from src.config import (
+    SPARK_APP_NAME, SPARK_MASTER, OUTPUT_LATEST, OUTPUT_RUNS,
+    SPARK_DRIVER_MEMORY, SPARK_SHUFFLE_PARTITIONS,
+)
 import src.data_loader as data_loader
 import src.quality as quality
 import src.metrics as metrics
 import src.features as features
+import src.clustering as clustering
+import src.recommender as recommender
 
 
 def create_spark() -> SparkSession:
+    # spark.driver.memory debe estar disponible antes de lanzar la JVM; en modo
+    # local el driver es tambien el executor, por eso se fija via env var.
+    os.environ.setdefault("SPARK_DRIVER_MEMORY", SPARK_DRIVER_MEMORY)
     return (
         SparkSession.builder
         .appName(SPARK_APP_NAME)
         .master(SPARK_MASTER)
         .config("spark.ui.showConsoleProgress", "false")
-        .config("spark.sql.shuffle.partitions", "8")
+        .config("spark.driver.memory", SPARK_DRIVER_MEMORY)
+        .config("spark.driver.maxResultSize", "2g")
+        .config("spark.sql.shuffle.partitions", str(SPARK_SHUFFLE_PARTITIONS))
         .getOrCreate()
     )
 
@@ -44,14 +55,22 @@ def run(input_csv: str, output_dir: Path = OUTPUT_LATEST) -> dict:
     kpis = metrics.compute_and_save(df_clean, output_dir)
 
     print("[pipeline] Construyendo features por cliente")
-    features.build_customer_features(df_clean, output_dir)
+    customer_features = features.build_customer_features(df_clean, output_dir)
+
+    print("[pipeline] Segmentando clientes (K-Means)")
+    clustering_summary = clustering.run(customer_features, output_dir)
+
+    print("[pipeline] Generando recomendaciones (FP-Growth)")
+    recommender_summary = recommender.run(df_clean, output_dir)
 
     run_summary = {
         "run_timestamp": run_ts,
         "input_csv": str(input_csv),
         "quality": quality_report,
         "kpis": kpis,
-        "stage": "entrega2",
+        "clustering": clustering_summary,
+        "recommender": recommender_summary,
+        "stage": "entrega4",
     }
     with open(output_dir / "run_summary.json", "w") as f:
         json.dump(run_summary, f, indent=2)
