@@ -47,6 +47,17 @@ python -m venv .venv
 4. **Recomendador** — FP-Growth: recomendaciones por producto o por cliente + reglas.
 5. **Nuevos Datos** — sube un CSV, ejecuta el pipeline y refresca todos los resultados.
 
+## Demo web (`web/`)
+
+Frontend estático en **React + Vite + Tailwind + Motion + Recharts** que presenta los resultados reales del pipeline: KPIs, tendencias diarias y semanales, segmentos K-Means sobre PCA, recomendador por producto y por cliente, y explorador de las 843 reglas.
+
+```bash
+python3 web/scripts/build_data.py   # compacta output/latest/ en web/public/data/
+cd web && npm install && npm run dev
+```
+
+Al volver a correr el pipeline basta con repetir `build_data.py` para refrescar la demo.
+
 ## Estructura
 
 ```
